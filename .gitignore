@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/
+vm-state.json
+bait-state.json
+detonation-checkpoint.json
+*.log
+.DS_Store

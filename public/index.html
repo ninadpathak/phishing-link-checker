@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detonation Link Checker</title>
+<style>
+  :root{
+    --bg:#0a0e17; --bg2:#0d1220; --panel:#111826; --panel2:#0f1524;
+    --line:#1e2a3e; --line2:#26344c;
+    --ink:#e8edf6; --sub:#93a1bb; --dim:#5f708c;
+    --accent:#5b8cff; --accent2:#7c5cff;
+    --green:#2ec76b; --amber:#f5b73d; --red:#ff5470;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 620px at 82% -8%, rgba(124,92,255,.16), transparent 60%),
+      radial-gradient(980px 560px at 8% 4%, rgba(91,140,255,.14), transparent 55%),
+      var(--bg);
+    color:var(--ink); font-family:var(--sans); line-height:1.5;
+    -webkit-font-smoothing:antialiased; min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 22px 80px}
+
+  /* header */
+  header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+  .logo{width:42px;height:42px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;box-shadow:0 8px 30px rgba(91,140,255,.35)}
+  .logo svg{width:24px;height:24px}
+  .brand h1{font-size:19px;margin:0;letter-spacing:.2px;font-weight:700}
+  .brand p{margin:2px 0 0;color:var(--sub);font-size:13px}
+  .tagpill{margin-left:auto;font-size:12px;color:var(--sub);border:1px solid var(--line2);
+    padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.02);white-space:nowrap}
+  .tagpill b{color:var(--green)}
+
+  /* hero copy */
+  .lede{font-size:15px;color:var(--sub);max-width:760px;margin:0 0 22px}
+  .lede b{color:var(--ink);font-weight:600}
+
+  /* pipeline diagram */
+  .pipe{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;gap:0;
+    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+    border-radius:18px;padding:18px;margin-bottom:22px;position:relative;overflow:hidden}
+  .node{padding:16px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.015);
+    display:flex;flex-direction:column;gap:6px;min-height:104px;transition:.35s}
+  .node .ntop{display:flex;align-items:center;gap:9px}
+  .node .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto;transition:.3s}
+  .node h3{margin:0;font-size:13.5px;font-weight:650}
+  .node .desc{font-size:12px;color:var(--sub)}
+  .node .badge{margin-top:auto;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .node.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset,0 10px 34px rgba(91,140,255,.20)}
+  .node.active .dot{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+  .node.you.active{border-color:var(--accent)}
+  .node.deton.active{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset,0 10px 34px rgba(255,84,112,.22)}
+  .node.deton.active .dot{background:var(--red);box-shadow:0 0 12px var(--red)}
+  .node.destroyed{opacity:.5;border-style:dashed}
+  .node.destroyed .dot{background:var(--dim);box-shadow:none}
+  .arrow{display:grid;place-items:center;width:52px;color:var(--dim);position:relative}
+  .arrow svg{width:26px;height:26px}
+  .arrow.flow{color:var(--accent)}
+  .arrow.flow svg{animation:slide 1s linear infinite}
+  @keyframes slide{0%{transform:translateX(-4px);opacity:.4}50%{opacity:1}100%{transform:translateX(4px);opacity:.4}}
+  .lockicon{color:var(--green)}
+
+  /* input row */
+  .checkbar{display:flex;gap:12px;margin-bottom:12px}
+  .field{flex:1;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line2);
+    border-radius:14px;padding:0 14px;transition:.2s}
+  .field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,140,255,.15)}
+  .field svg{width:18px;height:18px;color:var(--dim);flex:0 0 auto}
+  .field input{flex:1;background:transparent;border:0;outline:0;color:var(--ink);font-size:15px;
+    padding:15px 0;font-family:var(--mono)}
+  .field input::placeholder{color:var(--dim);font-family:var(--sans)}
+  button.go{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:0;
+    padding:0 26px;border-radius:14px;font-size:15px;font-weight:650;cursor:pointer;white-space:nowrap;
+    transition:.2s;box-shadow:0 8px 24px rgba(91,140,255,.3)}
+  button.go:hover{filter:brightness(1.08)}
+  button.go:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .samples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px;align-items:center}
+  .samples span{font-size:12px;color:var(--dim)}
+  .chip{font-size:12px;color:var(--sub);border:1px solid var(--line2);background:var(--panel);
+    padding:6px 11px;border-radius:999px;cursor:pointer;font-family:var(--mono);transition:.15s}
+  .chip:hover{border-color:var(--accent);color:var(--ink)}
+
+  /* main grid */
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.pipe{grid-template-columns:1fr}.arrow{transform:rotate(90deg);height:34px}}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .card .head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .card .head h2{font-size:13px;margin:0;text-transform:uppercase;letter-spacing:1.2px;color:var(--sub);font-weight:600}
+  .card .head .spin{margin-left:auto;width:15px;height:15px;border:2px solid var(--line2);border-top-color:var(--accent);
+    border-radius:50%;animation:spin .8s linear infinite;display:none}
+  .card .head .spin.on{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* event feed */
+  .feed{padding:10px 8px;max-height:420px;overflow:auto;min-height:200px}
+  .ev{display:flex;gap:11px;padding:9px 12px;border-radius:10px;font-size:13.5px;animation:pop .3s ease}
+  .ev+.ev{margin-top:2px}
+  @keyframes pop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  .ev .ic{width:18px;height:18px;flex:0 0 auto;margin-top:1px}
+  .ev .tx{color:var(--ink)}
+  .ev .ts{margin-left:auto;color:var(--dim);font-family:var(--mono);font-size:11px;white-space:nowrap;padding-left:8px}
+  .ev.info .ic{color:var(--accent)} .ev.good .ic{color:var(--green)}
+  .ev.warn .ic{color:var(--amber)} .ev.bad .ic{color:var(--red)}
+  .ev.bad .tx{color:#ffb3c1}
+  .empty{color:var(--dim);text-align:center;padding:56px 20px;font-size:14px}
+  .empty svg{width:40px;height:40px;opacity:.4;margin-bottom:10px}
+
+  /* verdict */
+  .verdict{padding:18px}
+  .vhero{border-radius:16px;padding:20px;display:flex;align-items:center;gap:18px;position:relative;overflow:hidden}
+  .vhero.phishing{background:linear-gradient(135deg,rgba(255,84,112,.18),rgba(255,84,112,.05));border:1px solid rgba(255,84,112,.4)}
+  .vhero.suspicious{background:linear-gradient(135deg,rgba(245,183,61,.16),rgba(245,183,61,.04));border:1px solid rgba(245,183,61,.4)}
+  .vhero.legitimate{background:linear-gradient(135deg,rgba(46,199,107,.16),rgba(46,199,107,.04));border:1px solid rgba(46,199,107,.4)}
+  .vshield{width:58px;height:58px;flex:0 0 auto;border-radius:14px;display:grid;place-items:center}
+  .vshield svg{width:34px;height:34px}
+  .phishing .vshield{background:rgba(255,84,112,.18);color:var(--red)}
+  .suspicious .vshield{background:rgba(245,183,61,.18);color:var(--amber)}
+  .legitimate .vshield{background:rgba(46,199,107,.18);color:var(--green)}
+  .vlabel{font-size:26px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+  .phishing .vlabel{color:#ff8098} .suspicious .vlabel{color:#ffd27a} .legitimate .vlabel{color:#6fe6a0}
+  .vsub{color:var(--sub);font-size:13px;margin-top:3px}
+  .conf{margin:18px 0 4px}
+  .conf .cl{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:7px}
+  .conf .cl b{color:var(--ink)}
+  .bar{height:9px;border-radius:6px;background:var(--panel);overflow:hidden;border:1px solid var(--line)}
+  .bar i{display:block;height:100%;border-radius:6px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .phishing .bar i{background:linear-gradient(90deg,#ff5470,#ff8098)}
+  .suspicious .bar i{background:linear-gradient(90deg,#f5b73d,#ffd27a)}
+  .legitimate .bar i{background:linear-gradient(90deg,#2ec76b,#6fe6a0)}
+  .reasons{list-style:none;padding:0;margin:16px 0 0}
+  .reasons li{display:flex;gap:10px;padding:8px 0;font-size:13.5px;color:var(--ink);border-top:1px solid var(--line)}
+  .reasons li:first-child{border-top:0}
+  .reasons li svg{width:16px;height:16px;flex:0 0 auto;margin-top:2px;color:var(--sub)}
+  .flags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+  .flag{font-size:11.5px;padding:5px 10px;border-radius:999px;font-family:var(--mono);border:1px solid var(--line2);color:var(--sub)}
+  .flag.on{border-color:rgba(255,84,112,.5);color:#ff98ac;background:rgba(255,84,112,.08)}
+
+  /* evidence + screenshot */
+  .ev-summary{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+  .ev-summary h4{margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim)}
+  .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:12.5px}
+  .kv .k{color:var(--dim)} .kv .v{color:var(--ink);font-family:var(--mono);word-break:break-all}
+  .chain{margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--sub);
+    background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:120px;overflow:auto}
+  .chain div{padding:2px 0;word-break:break-all}
+  .shot{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000}
+  .shot img{display:block;width:100%}
+  .shot .cap{font-size:11px;color:var(--dim);padding:7px 10px;border-top:1px solid var(--line);font-family:var(--mono)}
+
+  /* recent */
+  .recent{margin-top:22px}
+  .recent h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--sub);margin:0 0 12px}
+  .rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+  .ritem{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:12px 14px;cursor:pointer;transition:.15s}
+  .ritem:hover{border-color:var(--line2);transform:translateY(-1px)}
+  .rtag{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .rtag.phishing{background:var(--red)} .rtag.suspicious{background:var(--amber)}
+  .rtag.legitimate{background:var(--green)} .rtag.running{background:var(--accent);animation:pulse 1s infinite}
+  .rtag.error{background:var(--dim)}
+  @keyframes pulse{50%{opacity:.35}}
+  .ritem .ru{flex:1;min-width:0;font-family:var(--mono);font-size:12.5px;color:var(--sub);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ritem .rv{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .rv.phishing{color:#ff8098} .rv.suspicious{color:#ffd27a} .rv.legitimate{color:#6fe6a0}
+  .rv.running{color:var(--accent)} .rv.error{color:var(--dim)}
+  footer{margin-top:40px;text-align:center;color:var(--dim);font-size:12px}
+  footer code{font-family:var(--mono);color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/>
+      </svg>
+    </div>
+    <div class="brand">
+      <h1>Detonation Link Checker</h1>
+      <p>Detonate suspicious links in a disposable cloud sandbox — never on your machine.</p>
+    </div>
+    <div class="tagpill">control box: <b id="ctlstatus">live</b></div>
+  </header>
+
+  <p class="lede">Paste any link. A <b>durable control box</b> that holds the sealed API keys spins up a
+    <b>fresh, credential-free detonation box</b>, opens the link there, captures the evidence, then destroys the box.
+    Claude reads the evidence and returns a verdict. The link never touches your computer — or the box holding the secrets.</p>
+
+  <div class="pipe" id="pipe">
+    <div class="node you" data-node="you">
+      <div class="ntop"><span class="dot"></span><h3>You</h3></div>
+      <div class="desc">Submit a link from your browser.</div>
+      <div class="badge">browser</div>
+    </div>
+    <div class="arrow" data-arrow="a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="node ctrl" data-node="ctrl">
+      <div class="ntop"><span class="dot"></span><h3>Durable control box</h3>
+        <svg class="lockicon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </div>
+      <div class="desc">Holds sealed keys. Orchestrates. Never opens the link.</div>
+      <div class="badge">persistent · secret store</div>
+    </div>
+    <div class="arrow" data-arrow="b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="node deton" data-node="deton">
+      <div class="ntop"><span class="dot"></span><h3>Disposable detonation box</h3></div>
+      <div class="desc">Zero credentials. Opens the link, captures evidence, then dies.</div>
+      <div class="badge" id="detonbadge">ephemeral · no secrets</div>
+    </div>
+  </div>
+
+  <div class="checkbar">
+    <label class="field">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+      <input id="url" placeholder="https://example.com/login" spellcheck="false" autocomplete="off">
+    </label>
+    <button class="go" id="go">Check link</button>
+  </div>
+  <div class="samples">
+    <span>Try:</span>
+    <span class="chip" data-url="https://github.com/login">github.com/login</span>
+    <span class="chip" data-url="https://www.wikipedia.org">wikipedia.org</span>
+    <span class="chip" id="baitchip" style="display:none"></span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="head"><h2>Live pipeline</h2><div class="spin" id="feedspin"></div></div>
+      <div class="feed" id="feed">
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
+          <div>Submit a link to watch the detonation pipeline run live.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="head"><h2>Verdict</h2></div>
+      <div class="verdict" id="verdict">
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/></svg>
+          <div>The verdict card appears here once the sandbox reports back.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="recent" id="recentWrap" style="display:none">
+    <h2>Recent checks</h2>
+    <div class="rlist" id="recent"></div>
+  </div>
+
+  <footer>
+    Built on <code>@opencomputer/sdk</code> durable sandboxes · verdicts by <code id="modelName">claude-sonnet-5</code> ·
+    the detonation box is created and destroyed per check.
+  </footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const feed = $('#feed'), verdict = $('#verdict'), goBtn = $('#go'), urlInput = $('#url');
+let polling = null, activeJob = null;
+
+const ICONS = {
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>',
+  good:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
+};
+const SHIELDS = {
+  phishing:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
+  suspicious:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/><path d="M12 8v4M12 16h.01"/></svg>',
+  legitimate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>',
+};
+const fmtTime = t => new Date(t).toLocaleTimeString([], {hour12:false});
+const esc = s => (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function setNode(name, cls, on){ const n=document.querySelector('.node[data-node="'+name+'"]'); if(!n)return; n.classList.toggle(cls,on); }
+function setArrow(name,on){ const a=document.querySelector('.arrow[data-arrow="'+name+'"]'); if(a)a.classList.toggle('flow',on); }
+function resetPipe(){ ['you','ctrl','deton'].forEach(n=>{setNode(n,'active',false);}); setNode('deton','destroyed',false); setArrow('a',false); setArrow('b',false); $('#detonbadge').textContent='ephemeral · no secrets'; }
+
+function pipeFromEvents(job){
+  resetPipe();
+  setNode('you','active',true); setNode('ctrl','active',true);
+  const msgs = job.events.map(e=>e.msg).join(' | ');
+  if(/disposable detonation|booted/i.test(msgs)){ setArrow('b',true); setNode('deton','active',true); }
+  if(job.detonationSandboxId){ $('#detonbadge').textContent = job.detonationSandboxId; }
+  if(/Destroying|destroyed|Cleaned up/i.test(msgs)){ setArrow('b',false); setNode('deton','active',false); setNode('deton','destroyed',true); }
+  if(job.status==='done'||job.status==='error'){ setArrow('a',false); }
+  else { setArrow('a',true); }
+}
+
+function renderFeed(job){
+  if(!job.events.length){ feed.innerHTML='<div class="empty">Starting…</div>'; return; }
+  feed.innerHTML = job.events.map(e =>
+    '<div class="ev '+e.level+'"><span class="ic">'+ICONS[e.level]+'</span>'+
+    '<span class="tx">'+esc(e.msg)+'</span><span class="ts">'+fmtTime(e.t)+'</span></div>'
+  ).join('');
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function renderVerdict(job){
+  if(job.status==='error' && !job.verdict){
+    verdict.innerHTML='<div class="empty" style="color:#ff98ac"><div>The check could not complete.</div><div style="font-size:12px;margin-top:8px;color:var(--dim);font-family:var(--mono)">'+esc(job.error||'')+'</div></div>';
+    return;
+  }
+  if(!job.verdict){
+    verdict.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="animation:spin 1.2s linear infinite"><path d="M21 12a9 9 0 1 1-6.2-8.5"/></svg><div>Detonating and gathering evidence…</div></div>';
+    return;
+  }
+  const v=job.verdict, ev=job.evidence||{}, ind=ev.indicators||{};
+  const pct=Math.round((v.confidence||0)*100);
+  const chain=(ev.redirects||[]).map(r=>'<div>'+esc(r.url)+' <span style="color:var(--dim)">→ '+r.status+'</span></div>').join('')||'<div style="color:var(--dim)">no redirects</div>';
+  const flagDefs=[
+    ['credential harvesting', v.indicators?.credentialHarvesting],
+    ['brand impersonation', v.indicators?.brandImpersonation],
+    ['deceptive url', v.indicators?.deceptiveUrl],
+    ['suspicious redirects', v.indicators?.suspiciousRedirects],
+  ];
+  const shot = ev.screenshotBase64 ?
+    '<div class="shot"><img alt="page screenshot" src="data:image/jpeg;base64,'+ev.screenshotBase64+'"><div class="cap">screenshot captured inside the detonation box</div></div>' : '';
+  verdict.innerHTML =
+    '<div class="vhero '+v.verdict+'">'+
+      '<div class="vshield">'+SHIELDS[v.verdict]+'</div>'+
+      '<div><div class="vlabel">'+v.verdict.toUpperCase()+'</div>'+
+      '<div class="vsub">final domain <b style="color:var(--ink);font-family:var(--mono)">'+esc(ev.finalDomain||'—')+'</b></div></div>'+
+    '</div>'+
+    '<div class="conf"><div class="cl"><span>Confidence</span><b>'+pct+'%</b></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>'+
+    '<ul class="reasons">'+(v.reasons||[]).map(r=>'<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2h6c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z"/></svg><span>'+esc(r)+'</span></li>').join('')+'</ul>'+
+    '<div class="flags">'+flagDefs.map(([l,on])=>'<span class="flag '+(on?'on':'')+'">'+(on?'⚠ ':'')+l+'</span>').join('')+'</div>'+
+    '<div class="ev-summary"><h4>Evidence</h4>'+
+      '<div class="kv">'+
+        '<span class="k">final url</span><span class="v">'+esc(ev.finalUrl||'—')+'</span>'+
+        '<span class="k">http status</span><span class="v">'+(ev.httpStatus||'—')+'</span>'+
+        '<span class="k">page title</span><span class="v">'+esc(ev.title||'—')+'</span>'+
+        '<span class="k">password form</span><span class="v">'+(ind.hasPasswordForm?'yes':'no')+'</span>'+
+        '<span class="k">cross-domain post</span><span class="v">'+(ind.formCrossDomain?'yes ⚠':'no')+'</span>'+
+        '<span class="k">brand mismatch</span><span class="v">'+(ind.brandDomainMismatch?('yes ⚠ ('+(ind.brandMentioned||[]).join(', ')+')'):'no')+'</span>'+
+      '</div>'+
+      '<div class="chain">'+chain+'</div>'+ shot +
+    '</div>';
+  const bar=verdict.querySelector('.bar i'); if(bar){ bar.style.width='0'; requestAnimationFrame(()=>requestAnimationFrame(()=>bar.style.width=pct+'%')); }
+}
+
+async function loadRecent(){
+  try{
+    const r=await fetch('/api/jobs'); const {jobs}=await r.json();
+    if(!jobs.length) return;
+    $('#recentWrap').style.display='block';
+    $('#recent').innerHTML=jobs.map(j=>{
+      const st=j.verdict?j.verdict.verdict:(j.status==='error'?'error':(j.status==='done'?'legitimate':'running'));
+      const label=j.verdict?j.verdict.verdict:(j.status==='error'?'error':(j.status==='done'?'done':'running'));
+      let host=j.url; try{host=new URL(j.url).host+new URL(j.url).pathname;}catch{}
+      return '<div class="ritem" data-job="'+j.id+'"><span class="rtag '+st+'"></span>'+
+        '<span class="ru">'+esc(host)+'</span><span class="rv '+st+'">'+esc(label)+'</span></div>';
+    }).join('');
+    document.querySelectorAll('.ritem').forEach(el=>el.onclick=()=>watch(el.dataset.job));
+  }catch{}
+}
+
+function watch(jobId){
+  activeJob=jobId;
+  if(polling) clearInterval(polling);
+  $('#feedspin').classList.add('on');
+  const tick=async()=>{
+    try{
+      const r=await fetch('/api/jobs/'+jobId); if(!r.ok) return;
+      const job=await r.json();
+      renderFeed(job); pipeFromEvents(job); renderVerdict(job);
+      if(job.status==='done'||job.status==='error'){
+        clearInterval(polling); polling=null; $('#feedspin').classList.remove('on');
+        goBtn.disabled=false; goBtn.textContent='Check link'; loadRecent();
+      }
+    }catch{}
+  };
+  tick(); polling=setInterval(tick,800);
+}
+
+async function check(){
+  const url=urlInput.value.trim(); if(!url) return;
+  goBtn.disabled=true; goBtn.textContent='Detonating…';
+  resetPipe(); setNode('you','active',true); setArrow('a',true);
+  feed.innerHTML='<div class="empty">Submitting…</div>';
+  verdict.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="animation:spin 1.2s linear infinite"><path d="M21 12a9 9 0 1 1-6.2-8.5"/></svg><div>Waking the detonation box…</div></div>';
+  try{
+    const r=await fetch('/api/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url})});
+    const d=await r.json();
+    if(!r.ok){ feed.innerHTML='<div class="empty" style="color:#ff98ac">'+esc(d.error||'request failed')+'</div>'; goBtn.disabled=false; goBtn.textContent='Check link'; return; }
+    watch(d.jobId);
+  }catch(e){ feed.innerHTML='<div class="empty" style="color:#ff98ac">'+esc(String(e))+'</div>'; goBtn.disabled=false; goBtn.textContent='Check link'; }
+}
+
+goBtn.onclick=check;
+urlInput.addEventListener('keydown',e=>{if(e.key==='Enter')check();});
+document.querySelectorAll('.chip[data-url]').forEach(c=>c.onclick=()=>{urlInput.value=c.dataset.url;check();});
+
+// Optional bait chip, if the server advertises one.
+(async()=>{
+  try{ const r=await fetch('/api/jobs'); const {jobs}=await r.json();
+    const bait=jobs.map(j=>j.url).find(u=>/-p8080\./.test(u));
+    if(bait){ const c=$('#baitchip'); c.style.display='inline-block'; c.textContent='bait page (phishing demo)'; c.dataset.url=bait; c.onclick=()=>{urlInput.value=bait;check();}; }
+  }catch{}
+})();
+loadRecent();
+</script>
+</body>
+</html>
